@@ -40,6 +40,11 @@ export default defineConfig(async () => ({
 
   test: {
     environment: "jsdom",
+    environmentOptions: {
+      jsdom: {
+        url: "http://localhost",
+      },
+    },
     setupFiles: ["./src/test-setup.ts"],
     globals: true,
   },
