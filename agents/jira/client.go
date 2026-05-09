@@ -67,6 +67,14 @@ func (c *jiraClient) listIssues(jql string) ([]jiraIssue, error) {
 	return issues, nil
 }
 
+func (c *jiraClient) listIssuesSince(assignee, since, until string) ([]jiraIssue, error) {
+	jql := fmt.Sprintf(
+		`assignee = currentUser() AND updated >= "%s" AND updated <= "%s" ORDER BY updated DESC`,
+		since, until,
+	)
+	return c.listIssues(jql)
+}
+
 func (c *jiraClient) listEpicsForInitiative(initiativeKey string) ([]jiraIssue, error) {
 	jql := fmt.Sprintf("issueType = Epic AND parent = %s", initiativeKey)
 	return c.listIssues(jql)

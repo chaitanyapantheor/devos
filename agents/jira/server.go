@@ -14,12 +14,16 @@ func buildServer(client *jiraClient) *server.MCPServer {
 	s := server.NewMCPServer("jira-agent", "1.0.0")
 
 	s.AddTool(mcp.NewTool("list_issues",
-		mcp.WithDescription("List Jira issues assigned to the current user updated within a given window"),
-		mcp.WithString("window", mcp.Required(), mcp.Description("Time window e.g. '24h' or '7d'")),
+		mcp.WithDescription("List Jira issues assigned to the current user updated within a date range"),
+		mcp.WithString("since", mcp.Required(), mcp.Description("Start date inclusive, ISO format YYYY-MM-DD")),
+		mcp.WithString("until", mcp.Required(), mcp.Description("End date inclusive, ISO format YYYY-MM-DD")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		window := req.GetString("window", "")
-		jql := fmt.Sprintf("assignee = currentUser() AND updated >= -%s ORDER BY updated DESC", window)
-		issues, err := client.listIssues(jql)
+		since := req.GetString("since", "")
+		until := req.GetString("until", "")
+		if since == "" || until == "" {
+			return mcp.NewToolResultError("since and until are required"), nil
+		}
+		issues, err := client.listIssuesSince("currentUser()", since, until)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}

@@ -18,7 +18,7 @@ func TestJiraClient_ListIssues(t *testing.T) {
 	defer srv.Close()
 
 	c := newJiraClient(srv.URL, "user@example.com", "token")
-	issues, err := c.listIssues("assignee = currentUser() AND updated >= -1d")
+	issues, err := c.listIssuesSince("currentUser()", "2026-05-01", "2026-05-09")
 	require.NoError(t, err)
 	require.Len(t, issues, 1)
 	assert.Equal(t, "PLAT-1", issues[0].Key)
