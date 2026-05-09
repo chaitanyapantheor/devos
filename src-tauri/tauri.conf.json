@@ -12,9 +12,11 @@
   "app": {
     "windows": [
       {
-        "title": "devos",
-        "width": 800,
-        "height": 600
+        "title": "DevOS",
+        "width": 1100,
+        "height": 700,
+        "minWidth": 900,
+        "minHeight": 500
       }
     ],
     "security": {
