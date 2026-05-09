@@ -49,3 +49,14 @@ func TestDailyStandup_Run(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, strings.Contains(result, "Yesterday") || strings.Contains(result, "Fixed"))
 }
+
+func TestWeekly_BuildPrompt(t *testing.T) {
+	data := []pipeline.InitiativeSummary{
+		{Name: "Auth Revamp", JiraOutput: "- [PLAT-10] Done", GHOutput: "- PR #1: merged"},
+		{Name: "K8s Monitor", JiraOutput: "- [PLAT-20] In progress", GHOutput: ""},
+	}
+	prompt := pipeline.BuildWeeklyPrompt(data, pipeline.DefaultWeeklyTemplate)
+	assert.Contains(t, prompt, "Auth Revamp")
+	assert.Contains(t, prompt, "K8s Monitor")
+	assert.Contains(t, prompt, "PLAT-10")
+}
