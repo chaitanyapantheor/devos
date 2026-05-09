@@ -23,9 +23,6 @@ func (m *mockAI) GenerateStream(ctx context.Context, prompt string) (<-chan stri
 	return ch, nil
 }
 
-// mockToolFn type (unused directly but kept for future tests)
-type mockToolFn func(tool string, args map[string]any) (string, error)
-
 func TestDailyStandup_BuildPrompt(t *testing.T) {
 	jiraOutput := "- [PLAT-1] Fix auth (Status: Done)"
 	ghOutput := "- PR #42: Add feature (merged)"
