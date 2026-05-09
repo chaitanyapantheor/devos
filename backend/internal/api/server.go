@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/devos/orchestrator/internal/claude"
 	"github.com/devos/orchestrator/internal/credentials"
@@ -90,7 +91,23 @@ func broadcast(msg map[string]string) {
 	}
 }
 
+type standupRequest struct {
+	StartDate string `json:"startDate"` // YYYY-MM-DD, defaults to yesterday
+	EndDate   string `json:"endDate"`   // YYYY-MM-DD, defaults to today
+}
+
 func (s *Server) handleDailyStandup(w http.ResponseWriter, r *http.Request) {
+	var req standupRequest
+	if r.ContentLength > 0 {
+		json.NewDecoder(r.Body).Decode(&req)
+	}
+	if req.StartDate == "" {
+		req.StartDate = yesterdayStr()
+	}
+	if req.EndDate == "" {
+		req.EndDate = todayStr()
+	}
+
 	ctx := r.Context()
 
 	jiraBin := agentBin("jira")
@@ -101,7 +118,7 @@ func (s *Server) handleDailyStandup(w http.ResponseWriter, r *http.Request) {
 			res, err := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
 				AgentBinary: jiraBin,
 				Tool:        "list_issues",
-				Args:        map[string]any{"window": "24h"},
+				Args:        map[string]any{"since": req.StartDate, "until": req.EndDate},
 			})
 			if err != nil {
 				return "", err
@@ -112,7 +129,7 @@ func (s *Server) handleDailyStandup(w http.ResponseWriter, r *http.Request) {
 			res, err := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
 				AgentBinary: ghBin,
 				Tool:        "list_prs",
-				Args:        map[string]any{"window": "24h"},
+				Args:        map[string]any{"since": req.StartDate, "until": req.EndDate},
 			})
 			if err != nil {
 				return "", err
@@ -152,6 +169,8 @@ type weeklyRequest struct {
 		Name string `json:"name"`
 		Key  string `json:"key"`
 	} `json:"initiatives"`
+	StartDate string `json:"startDate"` // YYYY-MM-DD, defaults to 7 days ago
+	EndDate   string `json:"endDate"`   // YYYY-MM-DD, defaults to today
 }
 
 func (s *Server) handleWeeklySummary(w http.ResponseWriter, r *http.Request) {
@@ -159,6 +178,12 @@ func (s *Server) handleWeeklySummary(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
+	}
+	if req.StartDate == "" {
+		req.StartDate = daysAgoStr(7)
+	}
+	if req.EndDate == "" {
+		req.EndDate = todayStr()
 	}
 	ctx := r.Context()
 	jiraBin := agentBin("jira")
@@ -189,7 +214,7 @@ func (s *Server) handleWeeklySummary(w http.ResponseWriter, r *http.Request) {
 			}
 			ghRes, err := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
 				AgentBinary: ghBin, Tool: "list_prs",
-				Args: map[string]any{"window": "7d"},
+				Args: map[string]any{"since": req.StartDate, "until": req.EndDate},
 			})
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "github PRs for %s: %v\n", name, err)
@@ -257,6 +282,18 @@ func (s *Server) handlePostToSlack(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "posted"})
+}
+
+func todayStr() string {
+	return time.Now().Format("2006-01-02")
+}
+
+func yesterdayStr() string {
+	return time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+}
+
+func daysAgoStr(n int) string {
+	return time.Now().AddDate(0, 0, -n).Format("2006-01-02")
 }
 
 // agentBin returns the path to an agent binary.
