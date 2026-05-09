@@ -96,7 +96,7 @@ func (s *Server) handleDailyStandup(w http.ResponseWriter, r *http.Request) {
 	jiraBin := agentBin("jira")
 	ghBin := agentBin("github")
 
-	results, _ := pipeline.FanOut(ctx, []pipeline.ToolFn{
+	results, errs := pipeline.FanOut(ctx, []pipeline.ToolFn{
 		func(ctx context.Context) (string, error) {
 			res, err := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
 				AgentBinary: jiraBin,
@@ -120,6 +120,12 @@ func (s *Server) handleDailyStandup(w http.ResponseWriter, r *http.Request) {
 			return res.Content, nil
 		},
 	})
+	// Log any tool errors
+	for i, err := range errs {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "standup fan-out[%d] error: %v\n", i, err)
+		}
+	}
 
 	jiraOut := results[0]
 	ghOut := results[1]
@@ -158,32 +164,59 @@ func (s *Server) handleWeeklySummary(w http.ResponseWriter, r *http.Request) {
 	jiraBin := agentBin("jira")
 	ghBin := agentBin("github")
 
+	errs := make([]error, len(req.Initiatives))
 	summaries := make([]pipeline.InitiativeSummary, len(req.Initiatives))
 	var wg sync.WaitGroup
 	for i, init := range req.Initiatives {
 		wg.Add(1)
 		go func(idx int, name, key string) {
 			defer wg.Done()
-			epicsRes, _ := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
+			epicsRes, err := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
 				AgentBinary: jiraBin, Tool: "list_initiative_epics",
 				Args: map[string]any{"initiative_key": key},
 			})
-			issuesRes, _ := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
+			if err != nil {
+				errs[idx] = fmt.Errorf("epics for %s: %w", name, err)
+				return
+			}
+			issuesRes, err := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
 				AgentBinary: jiraBin, Tool: "list_issues_for_epics",
 				Args: map[string]any{"epic_keys": epicsRes.Content},
 			})
-			ghRes, _ := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "issues for %s: %v\n", name, err)
+				// continue with empty issues — partial data is better than nothing
+			}
+			ghRes, err := s.mcpHost.CallTool(ctx, mcp.ToolCallRequest{
 				AgentBinary: ghBin, Tool: "list_prs",
 				Args: map[string]any{"window": "7d"},
 			})
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "github PRs for %s: %v\n", name, err)
+			}
+			issuesContent := ""
+			if issuesRes != nil {
+				issuesContent = issuesRes.Content
+			}
+			ghContent := ""
+			if ghRes != nil {
+				ghContent = ghRes.Content
+			}
 			summaries[idx] = pipeline.InitiativeSummary{
 				Name:       name,
-				JiraOutput: issuesRes.Content,
-				GHOutput:   ghRes.Content,
+				JiraOutput: issuesContent,
+				GHOutput:   ghContent,
 			}
 		}(i, init.Name, init.Key)
 	}
 	wg.Wait()
+
+	// Log any initiative-level errors (but proceed with partial data)
+	for i, err := range errs {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "weekly initiative[%d] error: %v\n", i, err)
+		}
+	}
 
 	ch, err := s.ai.GenerateStream(ctx, pipeline.BuildWeeklyPrompt(summaries, pipeline.DefaultWeeklyTemplate))
 	if err != nil {
