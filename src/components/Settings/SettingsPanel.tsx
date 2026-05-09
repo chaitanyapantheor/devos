@@ -11,13 +11,16 @@ const CRED_LABELS: Record<string, string> = {
   SLACK_TOKEN: "Slack Token",
 }
 
-interface Initiative { name: string; key: string }
+interface Initiative { _id: string; name: string; key: string }
 
 function loadCreds(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem("devos:credentials") || "{}") } catch { return {} }
 }
 function loadInitiatives(): Initiative[] {
-  try { return JSON.parse(localStorage.getItem("devos:initiatives") || "[]") } catch { return [] }
+  try {
+    const raw: { name: string; key: string; _id?: string }[] = JSON.parse(localStorage.getItem("devos:initiatives") || "[]")
+    return raw.map((i) => ({ ...i, _id: i._id ?? crypto.randomUUID() }))
+  } catch { return [] }
 }
 function loadTemplates(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem("devos:templates") || "{}") } catch { return {} }
@@ -38,7 +41,7 @@ export function SettingsPanel() {
   }
 
   const addInitiative = () =>
-    setInitiatives((prev) => [...prev, { name: "", key: "" }])
+    setInitiatives((prev) => [...prev, { _id: crypto.randomUUID(), name: "", key: "" }])
 
   const updateInitiative = (idx: number, field: keyof Initiative, value: string) =>
     setInitiatives((prev) => prev.map((i, n) => n === idx ? { ...i, [field]: value } : i))
@@ -80,7 +83,7 @@ export function SettingsPanel() {
         </div>
         <div className="flex flex-col gap-3">
           {initiatives.map((init, idx) => (
-            <div key={idx} className="flex gap-2 items-center">
+            <div key={init._id} className="flex gap-2 items-center">
               <input
                 value={init.name}
                 onChange={(e) => updateInitiative(idx, "name", e.target.value)}
