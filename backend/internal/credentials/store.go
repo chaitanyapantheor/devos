@@ -3,6 +3,7 @@ package credentials
 import (
 	"fmt"
 	"os"
+	"sync"
 
 	keyring "github.com/zalando/go-keyring"
 )
@@ -14,6 +15,9 @@ type Store interface {
 	Get(key string) (string, error)
 	Set(key, value string) error
 }
+
+var _ Store = (*KeychainStore)(nil)
+var _ Store = (*EnvStore)(nil)
 
 // KeychainStore uses the OS keychain (production).
 type KeychainStore struct{}
@@ -29,11 +33,15 @@ func (s *KeychainStore) Get(key string) (string, error) {
 }
 
 func (s *KeychainStore) Set(key, value string) error {
-	return keyring.Set(service, key, value)
+	if err := keyring.Set(service, key, value); err != nil {
+		return fmt.Errorf("setting credential %q: %w", key, err)
+	}
+	return nil
 }
 
 // EnvStore uses in-memory map (for tests and dev without keychain).
 type EnvStore struct {
+	mu   sync.RWMutex
 	data map[string]string
 }
 
@@ -49,6 +57,8 @@ func NewEnvStore() *EnvStore {
 }
 
 func (s *EnvStore) Get(key string) (string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	v, ok := s.data[key]
 	if !ok {
 		return "", fmt.Errorf("credential %q not set", key)
@@ -57,6 +67,8 @@ func (s *EnvStore) Get(key string) (string, error) {
 }
 
 func (s *EnvStore) Set(key, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.data[key] = value
 	return nil
 }
