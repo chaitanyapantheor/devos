@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"strings"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
 	mcptype "github.com/mark3labs/mcp-go/mcp"
@@ -51,13 +52,13 @@ func (h *Host) CallTool(ctx context.Context, req ToolCallRequest) (*ToolCallResu
 		return nil, fmt.Errorf("mcp call tool %s: %w", req.Tool, err)
 	}
 
-	var content string
+	var sb strings.Builder
 	for _, item := range result.Content {
 		if t, ok := mcptype.AsTextContent(item); ok {
-			content += t.Text
+			sb.WriteString(t.Text)
 		}
 	}
-	return &ToolCallResult{Content: content, IsError: result.IsError}, nil
+	return &ToolCallResult{Content: sb.String(), IsError: result.IsError}, nil
 }
 
 // BuildCallToolRequest is a helper for tests and internal use.
