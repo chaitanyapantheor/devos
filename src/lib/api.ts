@@ -3,27 +3,40 @@ import { useAppStore } from "../store/app"
 const BASE = "http://localhost:7474"
 
 export async function runDailyStandup(): Promise<void> {
-  useAppStore.getState().resetOutput("daily")
-  useAppStore.getState().setStreaming(true)
-  await fetch(`${BASE}/api/pipeline/standup`, { method: "POST" })
+  const store = useAppStore.getState()
+  store.resetOutput("daily")
+  store.setStreaming(true)
+  try {
+    const res = await fetch(`${BASE}/api/pipeline/standup`, { method: "POST" })
+    if (!res.ok) throw new Error(`standup failed: ${res.status}`)
+  } catch (err) {
+    console.error("runDailyStandup:", err)
+    useAppStore.getState().setStreaming(false)
+  }
 }
 
-export async function runWeeklySummary(
-  initiatives: { name: string; key: string }[]
-): Promise<void> {
-  useAppStore.getState().resetOutput("weekly")
-  useAppStore.getState().setStreaming(true)
-  await fetch(`${BASE}/api/pipeline/weekly`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ initiatives }),
-  })
+export async function runWeeklySummary(initiatives: { name: string; key: string }[]): Promise<void> {
+  const store = useAppStore.getState()
+  store.resetOutput("weekly")
+  store.setStreaming(true)
+  try {
+    const res = await fetch(`${BASE}/api/pipeline/weekly`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initiatives }),
+    })
+    if (!res.ok) throw new Error(`weekly failed: ${res.status}`)
+  } catch (err) {
+    console.error("runWeeklySummary:", err)
+    useAppStore.getState().setStreaming(false)
+  }
 }
 
 export async function postToSlack(channel: string, text: string): Promise<void> {
-  await fetch(`${BASE}/api/pipeline/post`, {
+  const res = await fetch(`${BASE}/api/pipeline/post`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ channel, text }),
   })
+  if (!res.ok) throw new Error(`post to Slack failed: ${res.status}`)
 }
