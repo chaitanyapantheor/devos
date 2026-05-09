@@ -22,8 +22,14 @@ func newSlackClient(token, baseURL string) *slackClient {
 }
 
 func (c *slackClient) postMessage(channel, text string) error {
-	body, _ := json.Marshal(map[string]string{"channel": channel, "text": text})
-	req, _ := http.NewRequest(http.MethodPost, c.baseURL+"/api/chat.postMessage", bytes.NewReader(body))
+	body, err := json.Marshal(map[string]string{"channel": channel, "text": text})
+	if err != nil {
+		return fmt.Errorf("slack marshal: %w", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, c.baseURL+"/api/chat.postMessage", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("slack new request: %w", err)
+	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
 

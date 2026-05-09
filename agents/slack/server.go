@@ -19,6 +19,9 @@ func buildServer(client *slackClient) *server.MCPServer {
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		channel := req.GetString("channel", "")
 		text := req.GetString("text", "")
+		if channel == "" || text == "" {
+			return mcp.NewToolResultError("channel and text are required"), nil
+		}
 		if err := client.postMessage(channel, text); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}

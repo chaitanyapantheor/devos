@@ -12,6 +12,7 @@ import (
 func TestGitHubClient_ListPRs(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Contains(t, r.URL.Path, "/search/issues")
+		assert.Equal(t, "Bearer token", r.Header.Get("Authorization"))
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"items":[{"number":42,"title":"Add K8s monitor","state":"open","html_url":"https://github.com/org/repo/pull/42","updated_at":"2026-05-09T10:00:00Z"}]}`))
 	}))

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +13,11 @@ import (
 func TestSlackClient_PostMessage(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/chat.postMessage", r.URL.Path)
+		assert.Equal(t, "Bearer xoxb-token", r.Header.Get("Authorization"))
+		var payload map[string]string
+		json.NewDecoder(r.Body).Decode(&payload)
+		assert.Equal(t, "#standup", payload["channel"])
+		assert.Equal(t, "Hello standup!", payload["text"])
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"ok":true,"ts":"1234567890.123456"}`))
 	}))
