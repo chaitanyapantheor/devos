@@ -23,9 +23,9 @@ func TestCLIProvider_GenerateStream(t *testing.T) {
 	p := claude.NewCLIProvider("echo")
 	ch, err := p.GenerateStream(context.Background(), "hello stream")
 	require.NoError(t, err)
-	var collected string
+	var sb strings.Builder
 	for chunk := range ch {
-		collected += chunk
+		sb.WriteString(chunk)
 	}
-	assert.NotEmpty(t, collected)
+	assert.NotEmpty(t, sb.String())
 }
