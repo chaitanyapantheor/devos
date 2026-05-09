@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { Sidebar } from "./components/Sidebar/Sidebar"
+import type { ActivePanel } from "./store/app"
 
-export type ActivePanel = "daily" | "weekly" | "settings"
+export type { ActivePanel } from "./store/app"
 
 export function App() {
   const [activePanel, setActivePanel] = useState<ActivePanel>("daily")
