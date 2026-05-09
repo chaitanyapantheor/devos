@@ -14,11 +14,16 @@ func buildServer(client *ghClient) *server.MCPServer {
 	s := server.NewMCPServer("github-agent", "1.0.0")
 
 	s.AddTool(mcp.NewTool("list_prs",
-		mcp.WithDescription("List pull requests authored by the current user"),
-		mcp.WithString("window", mcp.Required(), mcp.Description("Time window: '24h' or '7d'")),
+		mcp.WithDescription("List pull requests authored by the current user within a date range"),
+		mcp.WithString("since", mcp.Required(), mcp.Description("Start date inclusive, ISO format YYYY-MM-DD")),
+		mcp.WithString("until", mcp.Required(), mcp.Description("End date inclusive, ISO format YYYY-MM-DD")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		window := req.GetString("window", "24h")
-		prs, err := client.listMyPRs(window)
+		since := req.GetString("since", "")
+		until := req.GetString("until", "")
+		if since == "" || until == "" {
+			return mcp.NewToolResultError("since and until are required"), nil
+		}
+		prs, err := client.listMyPRs(since, until)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}

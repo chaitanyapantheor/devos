@@ -19,7 +19,7 @@ func TestGitHubClient_ListPRs(t *testing.T) {
 	defer srv.Close()
 
 	c := newGitHubClient("token", srv.URL)
-	prs, err := c.listMyPRs("24h")
+	prs, err := c.listMyPRs("2026-05-01", "2026-05-09")
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
 	assert.Equal(t, 42, prs[0].Number)

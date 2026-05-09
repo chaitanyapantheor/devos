@@ -29,13 +29,9 @@ func newGitHubClient(token, baseURL string) *ghClient {
 	return &ghClient{token: token, baseURL: baseURL, http: &http.Client{Timeout: 10 * time.Second}}
 }
 
-func (c *ghClient) listMyPRs(window string) ([]pullRequest, error) {
-	since, err := windowToISO(window)
-	if err != nil {
-		return nil, err
-	}
-	q := url.QueryEscape(fmt.Sprintf("type:pr author:@me updated:>%s", since))
-	endpoint := fmt.Sprintf("%s/search/issues?q=%s&sort=updated&order=desc&per_page=20", c.baseURL, q)
+func (c *ghClient) listMyPRs(since, until string) ([]pullRequest, error) {
+	q := url.QueryEscape(fmt.Sprintf("type:pr author:@me updated:%s..%s", since, until))
+	endpoint := fmt.Sprintf("%s/search/issues?q=%s&sort=updated&order=desc&per_page=50", c.baseURL, q)
 
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -80,15 +76,3 @@ func (c *ghClient) listMyPRs(window string) ([]pullRequest, error) {
 	return prs, nil
 }
 
-func windowToISO(window string) (string, error) {
-	var d time.Duration
-	switch window {
-	case "24h":
-		d = 24 * time.Hour
-	case "7d":
-		d = 7 * 24 * time.Hour
-	default:
-		return "", fmt.Errorf("unsupported window %q: use '24h' or '7d'", window)
-	}
-	return time.Now().Add(-d).Format("2006-01-02"), nil
-}
