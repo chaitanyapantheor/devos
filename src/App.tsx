@@ -1,19 +1,24 @@
-import { useState } from "react"
+import { useEffect } from "react"
+import { useAppStore } from "./store/app"
 import { Sidebar } from "./components/Sidebar/Sidebar"
-import type { ActivePanel } from "./store/app"
+import { DailyStandupPanel } from "./components/panels/DailyStandup/DailyStandupPanel"
+import { WeeklySummaryPanel } from "./components/panels/WeeklySummary/WeeklySummaryPanel"
+import { SettingsPanel } from "./components/Settings/SettingsPanel"
+import { connectWS } from "./lib/ws"
 
-export type { ActivePanel } from "./store/app"
+export default function App() {
+  const { activePanel, setActivePanel } = useAppStore()
 
-export function App() {
-  const [activePanel, setActivePanel] = useState<ActivePanel>("daily")
+  useEffect(() => { connectWS() }, [])
+
   return (
     <div className="flex h-screen bg-slate-950 text-slate-100">
       <Sidebar activePanel={activePanel} onNavigate={setActivePanel} />
       <main className="flex-1 overflow-hidden">
-        {/* panels render here in later tasks */}
+        {activePanel === "daily" && <DailyStandupPanel />}
+        {activePanel === "weekly" && <WeeklySummaryPanel />}
+        {activePanel === "settings" && <SettingsPanel />}
       </main>
     </div>
   )
 }
-
-export default App
