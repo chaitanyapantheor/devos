@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -297,17 +298,25 @@ func daysAgoStr(n int) string {
 }
 
 // agentBin returns the path to an agent binary.
-// In dev: looks in ../bin/. In prod: same directory as orchestrator.
+// Production (Tauri bundle): agents sit alongside the orchestrator in Contents/MacOS/,
+// named with a target-triple suffix by Tauri — so we glob for "devos-agent-<name>*".
+// Dev: falls back to bin/ relative to the working directory.
 func agentBin(name string) string {
+	if exe, err := os.Executable(); err == nil {
+		pattern := filepath.Join(filepath.Dir(exe), fmt.Sprintf("devos-agent-%s*", name))
+		if matches, _ := filepath.Glob(pattern); len(matches) > 0 {
+			return matches[0]
+		}
+	}
 	candidates := []string{
 		fmt.Sprintf("../bin/devos-agent-%s", name),
 		fmt.Sprintf("./devos-agent-%s", name),
 	}
 	for _, c := range candidates {
-		if _, err := exec.LookPath(c); err == nil {
+		if _, err := os.Stat(c); err == nil {
 			return c
 		}
-		if _, err := os.Stat(c); err == nil {
+		if _, err := exec.LookPath(c); err == nil {
 			return c
 		}
 	}
