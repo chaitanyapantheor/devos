@@ -1,3 +1,25 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+dist-ssr
+
+# Compiled Go binaries (plain and target-triple-stamped Tauri sidecar copies)
+bin/
+agents/github/agent-github
+agents/jira/agent-jira
+agents/slack/agent-slack
+
+# Go test artefacts
+*.out
+coverage.html
+
+# Environment / credentials — never commit these
+.env
+.env.local
+.env.*.local
+
 # Logs
 logs
 *.log
@@ -7,10 +29,9 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Local tool config
+.superpowers/
+.claude/settings.local.json
 
 # Editor directories and files
 .vscode/*
