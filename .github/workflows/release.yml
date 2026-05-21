@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & publish — ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            goarch: arm64
+          - target: x86_64-apple-darwin
+            goarch: amd64
+
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Install Rust target
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # Build all Go binaries cross-compiled for the target architecture, then
+      # create target-triple-named copies — required by Tauri's externalBin bundler.
+      - name: Build Go binaries
+        env:
+          GOARCH: ${{ matrix.goarch }}
+          GOOS: darwin
+        run: |
+          (cd agents/github && go build -o ../../bin/devos-agent-github .)
+          (cd agents/jira   && go build -o ../../bin/devos-agent-jira .)
+          (cd agents/slack  && go build -o ../../bin/devos-agent-slack .)
+          (cd backend       && go build -o ../bin/devos-orchestrator ./cmd/orchestrator)
+          cp bin/devos-agent-github "bin/devos-agent-github-${{ matrix.target }}"
+          cp bin/devos-agent-jira   "bin/devos-agent-jira-${{ matrix.target }}"
+          cp bin/devos-agent-slack  "bin/devos-agent-slack-${{ matrix.target }}"
+          cp bin/devos-orchestrator "bin/devos-orchestrator-${{ matrix.target }}"
+
+      - name: Build & publish Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: DevOS ${{ github.ref_name }}
+          releaseBody: |
+            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details.
+          releaseDraft: true
+          prerelease: false
+          args: --target ${{ matrix.target }}

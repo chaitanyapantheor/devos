@@ -1,0 +1,47 @@
+name: Main
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Full build verification
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Test frontend
+        run: npm test -- --run
+
+      - name: Test orchestrator
+        run: cd backend && go test -race ./...
+
+      - name: Test agents
+        run: |
+          cd agents/github && go test -race ./... && cd ../..
+          cd agents/jira   && go test -race ./... && cd ../..
+          cd agents/slack  && go test -race ./... && cd ../..
+
+      - name: Build Go binaries
+        run: |
+          cd agents/github && go build -o ../../bin/devos-agent-github . && cd ../..
+          cd agents/jira   && go build -o ../../bin/devos-agent-jira .   && cd ../..
+          cd agents/slack  && go build -o ../../bin/devos-agent-slack .  && cd ../..
+          cd backend       && go build -o orchestrator ./cmd/orchestrator

@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend — typecheck & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # tsc is included in the vite build step
+      - name: Typecheck & build
+        run: npm run build
+
+      - name: Test
+        run: npm test -- --run
+
+  backend:
+    name: Orchestrator — test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - run: cd backend && go test -race ./...
+
+  agents:
+    name: Agent (${{ matrix.agent }}) — test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [github, jira, slack]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agents/${{ matrix.agent }}/go.mod
+          cache-dependency-path: agents/${{ matrix.agent }}/go.sum
+
+      - run: cd agents/${{ matrix.agent }} && go test -race ./...
