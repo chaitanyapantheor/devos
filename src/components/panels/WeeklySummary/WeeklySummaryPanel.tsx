@@ -17,12 +17,24 @@ function loadInitiatives(): Initiative[] {
 
 const DEFAULT_CHANNEL = "#eng-weekly"
 
+function isoDate(d: Date) {
+  return d.toISOString().slice(0, 10)
+}
+
+function defaultDates() {
+  const today = new Date()
+  const weekAgo = new Date(today)
+  weekAgo.setDate(today.getDate() - 7)
+  return { start: isoDate(weekAgo), end: isoDate(today) }
+}
+
 export function WeeklySummaryPanel() {
   const { weeklyOutput, isStreaming, setOutput } = useAppStore()
   const initiatives = loadInitiatives()
   const [selected, setSelected] = useState<Set<string>>(new Set(initiatives.map((i) => i.key)))
   const [channel, setChannel] = useState(DEFAULT_CHANNEL)
   const [posting, setPosting] = useState(false)
+  const [dates, setDates] = useState(defaultDates)
 
   const toggle = (key: string) =>
     setSelected((prev) => {
@@ -33,7 +45,7 @@ export function WeeklySummaryPanel() {
 
   const handleRun = async () => {
     const chosen = initiatives.filter((i) => selected.has(i.key))
-    await runWeeklySummary(chosen)
+    await runWeeklySummary(chosen, dates.start, dates.end)
   }
 
   const handlePost = async () => {
@@ -47,12 +59,30 @@ export function WeeklySummaryPanel() {
       <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
         <div>
           <h1 className="text-base font-semibold">Weekly Summary</h1>
-          <p className="text-xs text-slate-500">Last 7 days · By initiative</p>
+          <p className="text-xs text-slate-500">By initiative · Jira + GitHub → Claude</p>
         </div>
-        <Button onClick={handleRun} disabled={isStreaming || selected.size === 0} size="sm">
-          <Play size={14} className="mr-1" />
-          {isStreaming ? "Running…" : "Run"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-slate-500">From</label>
+          <input
+            type="date"
+            value={dates.start}
+            max={dates.end}
+            onChange={(e) => setDates((d) => ({ ...d, start: e.target.value }))}
+            className="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200"
+          />
+          <label className="text-xs text-slate-500">To</label>
+          <input
+            type="date"
+            value={dates.end}
+            min={dates.start}
+            onChange={(e) => setDates((d) => ({ ...d, end: e.target.value }))}
+            className="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200"
+          />
+          <Button onClick={handleRun} disabled={isStreaming || selected.size === 0} size="sm">
+            <Play size={14} className="mr-1" />
+            {isStreaming ? "Running…" : "Run"}
+          </Button>
+        </div>
       </div>
 
       {!weeklyOutput && (
